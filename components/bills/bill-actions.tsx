@@ -1,6 +1,8 @@
 "use client";
 
+import { useState } from "react";
 import { Download, MessageCircle } from "lucide-react";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { formatCurrency, formatDate } from "@/lib/utils";
 import { labels } from "@/lib/i18n";
@@ -28,6 +30,7 @@ export function BillActions({
   createdAt,
   shopName,
 }: BillActionsProps) {
+  const [downloading, setDownloading] = useState(false);
   const message = encodeURIComponent(
     [
       shopName ? `*${shopName}*` : `*${labels.appName}*`,
@@ -45,13 +48,40 @@ export function BillActions({
   const phone = retailerPhone.replace(/\D/g, "");
   const waUrl = `https://wa.me/91${phone.slice(-10)}?text=${message}`;
 
+  const downloadPdf = async () => {
+    setDownloading(true);
+    try {
+      const res = await fetch(`/api/bills/${billId}/pdf`);
+      if (!res.ok) {
+        toast.error(labels.pdfFailed);
+        return;
+      }
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `bill-${billNo}.pdf`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(url);
+    } catch {
+      toast.error(labels.pdfFailed);
+    } finally {
+      setDownloading(false);
+    }
+  };
+
   return (
     <div className="flex flex-wrap gap-2">
-      <Button asChild variant="outline">
-        <a href={`/api/bills/${billId}/pdf`} target="_blank" rel="noreferrer">
-          <Download className="mr-2 h-4 w-4" />
-          {labels.downloadPdf}
-        </a>
+      <Button
+        type="button"
+        variant="outline"
+        onClick={downloadPdf}
+        disabled={downloading}
+      >
+        <Download className="mr-2 h-4 w-4" />
+        {downloading ? labels.downloadingPdf : labels.downloadPdf}
       </Button>
       <Button asChild>
         <a href={waUrl} target="_blank" rel="noreferrer">

@@ -6,6 +6,7 @@ import { revalidatePath } from "next/cache";
 import { requireWholesalerId } from "@/lib/auth";
 import { createBillSchema } from "@/lib/validators";
 import { createBill } from "@/lib/services/billing";
+import { normalizeBillItem } from "@/lib/billing";
 import { fail, mapError, ok, type ActionResult } from "@/lib/actions/helpers";
 
 export async function createBillAction(raw: unknown): Promise<ActionResult> {
@@ -16,10 +17,7 @@ export async function createBillAction(raw: unknown): Promise<ActionResult> {
       return fail(parsed.error.errors[0]?.message || labels.invalidData);
     }
 
-    const items = parsed.data.items.map((item) => ({
-      ...item,
-      total: Number((item.price * item.quantity).toFixed(2)),
-    }));
+    const items = parsed.data.items.map((item) => normalizeBillItem(item));
 
     const bill = await createBill(wholesalerId, {
       ...parsed.data,

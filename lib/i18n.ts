@@ -105,6 +105,7 @@ export const labels = {
   unitKg: bi("किलो (kg)", "Kilogram (kg)"),
   unitQuintal: bi("क्विंटल", "Quintal"),
   unitDozen: bi("दर्जन", "Dozen"),
+  unitPiece: bi("पीस", "Piece"),
   selectUnit: bi("इकाई चुनें", "Select unit"),
 
   // Prices
@@ -153,6 +154,17 @@ export const labels = {
   selectProduct: bi("उत्पाद चुनें", "Select product"),
   add: bi("जोड़ें", "Add"),
   quantity: bi("मात्रा", "Quantity"),
+  saleBy: bi("बिक्री", "Sale by"),
+  saleLoose: bi("खुला", "Loose"),
+  saleBox: bi("बॉक्स", "Box"),
+  boxes: bi("बॉक्स संख्या", "Boxes"),
+  qtyPerBox: bi("प्रति बॉक्स", "Per box"),
+  boxCalcHint: bi(
+    "राशि = बॉक्स × प्रति बॉक्स मात्रा × इकाई दर",
+    "Amount = boxes × qty per box × unit rate"
+  ),
+  pdfFailed: bi("PDF डाउनलोड नहीं हो सका", "Could not download PDF"),
+  downloadingPdf: bi("PDF बन रहा है...", "Preparing PDF..."),
   payment: bi("भुगतान", "Payment"),
   fullCash: bi("पूरा नकद", "Full cash"),
   fullCredit: bi("पूरा उधार", "Full credit"),

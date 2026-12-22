@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import { requireWholesalerId, getSession } from "@/lib/auth";
 import { getBill } from "@/lib/services/billing";
 import { formatCurrency, formatDate, paymentStatusLabel } from "@/lib/utils";
+import { formatSaleQuantity, type BillItem } from "@/lib/billing";
 import { labels, bi } from "@/lib/i18n";
 import { BillActions } from "@/components/bills/bill-actions";
 import { Badge } from "@/components/ui/badge";
@@ -21,15 +22,6 @@ import {
 } from "@/components/ui/table";
 
 type Props = { params: { id: string } };
-
-type BillItem = {
-  productId: string;
-  productName: string;
-  price: number;
-  quantity: number;
-  unit: string;
-  total: number;
-};
 
 export default async function BillDetailPage({ params }: Props) {
   const wholesalerId = await requireWholesalerId();
@@ -136,7 +128,7 @@ export default async function BillDetailPage({ params }: Props) {
                     </span>
                   </TableCell>
                   <TableCell>{formatCurrency(item.price)}</TableCell>
-                  <TableCell>{item.quantity}</TableCell>
+                  <TableCell>{formatSaleQuantity(item)}</TableCell>
                   <TableCell>{formatCurrency(item.total)}</TableCell>
                 </TableRow>
               ))}

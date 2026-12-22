@@ -62,7 +62,7 @@ export function ProductsClient({ products }: { products: Product[] }) {
       setEditing(product);
       form.reset({
         name: product.name,
-        unit: product.unit as "kg" | "quintal" | "dozen",
+        unit: product.unit as "kg" | "quintal" | "dozen" | "piece",
         isActive: product.isActive,
       });
     } else {
@@ -141,6 +141,7 @@ export function ProductsClient({ products }: { products: Product[] }) {
                   </SelectTrigger>
                   <SelectContent>
                     <SelectItem value="kg">{labels.unitKg}</SelectItem>
+                    <SelectItem value="piece">{labels.unitPiece}</SelectItem>
                     <SelectItem value="quintal">{labels.unitQuintal}</SelectItem>
                     <SelectItem value="dozen">{labels.unitDozen}</SelectItem>
                   </SelectContent>

@@ -5,6 +5,11 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Plus, Trash2 } from "lucide-react";
 import { createBillAction } from "@/lib/actions/bills";
+import {
+  computeLineQuantity,
+  computeLineTotal,
+  type SaleMode,
+} from "@/lib/billing";
 import { formatCurrency } from "@/lib/utils";
 import { bi, labels } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
@@ -40,6 +45,9 @@ type LineItem = {
   unit: string;
   price: number;
   quantity: number;
+  saleMode: SaleMode;
+  boxCount: number;
+  qtyPerBox: number;
 };
 
 type Props = {
@@ -47,6 +55,14 @@ type Props = {
   products: ProductOption[];
   defaultRetailerId?: string;
 };
+
+function lineQty(item: LineItem) {
+  return computeLineQuantity(item);
+}
+
+function lineAmount(item: LineItem) {
+  return computeLineTotal(item.price, lineQty(item));
+}
 
 export function NewBillForm({
   retailers,
@@ -65,7 +81,7 @@ export function NewBillForm({
   const [selectedProductId, setSelectedProductId] = useState("");
 
   const grandTotal = useMemo(
-    () => items.reduce((s, i) => s + i.price * i.quantity, 0),
+    () => items.reduce((s, i) => s + lineAmount(i), 0),
     [items]
   );
 
@@ -88,20 +104,17 @@ export function NewBillForm({
         unit: product.unit,
         price: product.todayPrice!,
         quantity: 1,
+        saleMode: "box",
+        boxCount: 1,
+        qtyPerBox: 1,
       },
     ]);
     setSelectedProductId("");
   };
 
-  const updateItem = (
-    key: string,
-    field: "quantity" | "price",
-    value: number
-  ) => {
+  const updateItem = (key: string, patch: Partial<LineItem>) => {
     setItems((prev) =>
-      prev.map((item) =>
-        item.key === key ? { ...item, [field]: value } : item
-      )
+      prev.map((item) => (item.key === key ? { ...item, ...patch } : item))
     );
   };
 
@@ -121,6 +134,10 @@ export function NewBillForm({
       toast.error(labels.addAtLeastOneItem);
       return;
     }
+    if (items.some((item) => lineQty(item) <= 0 || item.price < 0)) {
+      toast.error(labels.invalidData);
+      return;
+    }
 
     startTransition(async () => {
       const result = await createBillAction({
@@ -128,14 +145,20 @@ export function NewBillForm({
         paidAmount: parseFloat(paidAmount || "0"),
         paymentMode,
         note: note || null,
-        items: items.map((i) => ({
-          productId: i.productId,
-          productName: i.productName,
-          price: i.price,
-          quantity: i.quantity,
-          unit: i.unit,
-          total: Number((i.price * i.quantity).toFixed(2)),
-        })),
+        items: items.map((i) => {
+          const quantity = lineQty(i);
+          return {
+            productId: i.productId,
+            productName: i.productName,
+            price: i.price,
+            quantity,
+            unit: i.unit,
+            total: lineAmount(i),
+            saleMode: i.saleMode,
+            boxCount: i.saleMode === "box" ? i.boxCount : null,
+            qtyPerBox: i.saleMode === "box" ? i.qtyPerBox : null,
+          };
+        }),
       });
 
       if (!result.success) {
@@ -206,58 +229,132 @@ export function NewBillForm({
           </div>
 
           <div className="space-y-3">
-            {items.map((item) => (
-              <div
-                key={item.key}
-                className="grid gap-2 rounded-md border p-3 sm:grid-cols-5"
-              >
-                <div className="sm:col-span-2">
-                  <p className="font-medium">{item.productName}</p>
-                  <p className="text-xs text-slate-500">{item.unit}</p>
+            {items.map((item) => {
+              const qty = lineQty(item);
+              const amount = lineAmount(item);
+              return (
+                <div key={item.key} className="space-y-3 rounded-md border p-3">
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <p className="font-medium">{item.productName}</p>
+                      <p className="text-xs text-slate-500">
+                        {labels.price}: {formatCurrency(item.price)} / {item.unit}
+                      </p>
+                    </div>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      onClick={() => removeItem(item.key)}
+                    >
+                      <Trash2 className="h-4 w-4 text-red-600" />
+                    </Button>
+                  </div>
+
+                  <div className="flex flex-wrap gap-2">
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant={item.saleMode === "box" ? "default" : "outline"}
+                      onClick={() => updateItem(item.key, { saleMode: "box" })}
+                    >
+                      {labels.saleBox}
+                    </Button>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant={item.saleMode === "unit" ? "default" : "outline"}
+                      onClick={() => updateItem(item.key, { saleMode: "unit" })}
+                    >
+                      {labels.saleLoose}
+                    </Button>
+                  </div>
+
+                  <div className="grid gap-3 sm:grid-cols-3">
+                    <div>
+                      <Label className="text-xs">
+                        {labels.price} / {item.unit}
+                      </Label>
+                      <Input
+                        type="number"
+                        min="0"
+                        step="0.01"
+                        value={item.price}
+                        onChange={(e) =>
+                          updateItem(item.key, {
+                            price: parseFloat(e.target.value) || 0,
+                          })
+                        }
+                      />
+                    </div>
+
+                    {item.saleMode === "box" ? (
+                      <>
+                        <div>
+                          <Label className="text-xs">{labels.boxes}</Label>
+                          <Input
+                            type="number"
+                            min="1"
+                            step="1"
+                            value={item.boxCount}
+                            onChange={(e) =>
+                              updateItem(item.key, {
+                                boxCount: parseFloat(e.target.value) || 0,
+                              })
+                            }
+                          />
+                        </div>
+                        <div>
+                          <Label className="text-xs">
+                            {labels.qtyPerBox} ({item.unit})
+                          </Label>
+                          <Input
+                            type="number"
+                            min="0.01"
+                            step="0.01"
+                            value={item.qtyPerBox}
+                            onChange={(e) =>
+                              updateItem(item.key, {
+                                qtyPerBox: parseFloat(e.target.value) || 0,
+                              })
+                            }
+                          />
+                        </div>
+                      </>
+                    ) : (
+                      <div>
+                        <Label className="text-xs">
+                          {labels.quantity} ({item.unit})
+                        </Label>
+                        <Input
+                          type="number"
+                          min="0.01"
+                          step="0.01"
+                          value={item.quantity}
+                          onChange={(e) =>
+                            updateItem(item.key, {
+                              quantity: parseFloat(e.target.value) || 0,
+                            })
+                          }
+                        />
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
+                    <p className="text-slate-600">
+                      {item.saleMode === "box"
+                        ? `${item.boxCount} box × ${item.qtyPerBox} ${item.unit} = ${qty} ${item.unit} × ${formatCurrency(item.price)}`
+                        : `${qty} ${item.unit} × ${formatCurrency(item.price)}`}
+                    </p>
+                    <p className="font-semibold">{formatCurrency(amount)}</p>
+                  </div>
+                  {item.saleMode === "box" && (
+                    <p className="text-xs text-slate-500">{labels.boxCalcHint}</p>
+                  )}
                 </div>
-                <div>
-                  <Label className="text-xs">{labels.price}</Label>
-                  <Input
-                    type="number"
-                    min="0"
-                    step="0.01"
-                    value={item.price}
-                    onChange={(e) =>
-                      updateItem(item.key, "price", parseFloat(e.target.value) || 0)
-                    }
-                  />
-                </div>
-                <div>
-                  <Label className="text-xs">{labels.quantity}</Label>
-                  <Input
-                    type="number"
-                    min="0.01"
-                    step="0.01"
-                    value={item.quantity}
-                    onChange={(e) =>
-                      updateItem(
-                        item.key,
-                        "quantity",
-                        parseFloat(e.target.value) || 0
-                      )
-                    }
-                  />
-                </div>
-                <div className="flex items-end justify-between gap-2">
-                  <p className="font-semibold">
-                    {formatCurrency(item.price * item.quantity)}
-                  </p>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon"
-                    onClick={() => removeItem(item.key)}
-                  >
-                    <Trash2 className="h-4 w-4 text-red-600" />
-                  </Button>
-                </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         </CardContent>
       </Card>

@@ -13,7 +13,7 @@ export const loginSchema = z.object({
 
 export const productSchema = z.object({
   name: z.string().min(1, bi("नाम आवश्यक है", "Name is required")).max(100),
-  unit: z.enum(["kg", "quintal", "dozen"], {
+  unit: z.enum(["kg", "quintal", "dozen", "piece"], {
     errorMap: () => ({ message: bi("इकाई चुनें", "Select unit") }),
   }),
   isActive: z.boolean().default(true),
@@ -50,16 +50,42 @@ export const bulkPriceSchema = z.object({
   prices: z.array(dailyPriceItemSchema).min(1),
 });
 
-export const billItemSchema = z.object({
-  productId: z.string().uuid(),
-  productName: z.string().min(1),
-  price: z.coerce.number().min(0),
-  quantity: z.coerce
-    .number()
-    .positive(bi("मात्रा 0 से अधिक होनी चाहिए", "Quantity must be greater than 0")),
-  unit: z.string().min(1),
-  total: z.coerce.number().min(0),
-});
+export const billItemSchema = z
+  .object({
+    productId: z.string().uuid(),
+    productName: z.string().min(1),
+    price: z.coerce.number().min(0),
+    quantity: z.coerce
+      .number()
+      .positive(
+        bi("मात्रा 0 से अधिक होनी चाहिए", "Quantity must be greater than 0")
+      ),
+    unit: z.string().min(1),
+    total: z.coerce.number().min(0),
+    saleMode: z.enum(["unit", "box"]).optional().default("unit"),
+    boxCount: z.coerce.number().positive().optional().nullable(),
+    qtyPerBox: z.coerce.number().positive().optional().nullable(),
+  })
+  .superRefine((item, ctx) => {
+    if (item.saleMode !== "box") return;
+    if (!item.boxCount || item.boxCount <= 0) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: bi("बॉक्स संख्या दर्ज करें", "Enter number of boxes"),
+        path: ["boxCount"],
+      });
+    }
+    if (!item.qtyPerBox || item.qtyPerBox <= 0) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: bi(
+          "एक बॉक्स में मात्रा दर्ज करें",
+          "Enter quantity per box"
+        ),
+        path: ["qtyPerBox"],
+      });
+    }
+  });
 
 export const createBillSchema = z.object({
   retailerId: z.string().uuid(),
